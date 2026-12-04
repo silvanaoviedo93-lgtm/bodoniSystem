@@ -118,6 +118,12 @@ namespace Bodoni
             try { action(); } catch (ArgumentException) { rejected = true; }
             Check(rejected, name);
         }
+        static void RejectInvalidData(Action action, string name)
+        {
+            bool rejected = false;
+            try { action(); } catch (InvalidDataException) { rejected = true; }
+            Check(rejected, name);
+        }
         public static int Run()
         {
             string output = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "entregables");
@@ -213,6 +219,17 @@ namespace Bodoni
                 string configPath = Path.Combine(temporary, "perfiles.json"); Storage.WriteJson(configPath, config);
                 Settings saved = Storage.ReadJson<Settings>(configPath); saved.Validate();
                 Check(saved.SelectedProfile == 1 && saved.Profiles[1].OffsetX == 1.25m, "Perfil y selección persisten al recuperarse");
+                Check(saved.DocumentFormats.Count == 1 && saved.DocumentFormats[0].Id == "bodoni-nota-venta" && saved.DocumentFormats[0].PageWidthMm == 200 && saved.DocumentFormats[0].PageHeightMm == 145, "Configuración inicial conserva el formato Bodoni actual");
+                saved.DocumentFormats.Add(new DocumentFormat { Id = "empresa-ejemplo", Name = "Nota de empresa de ejemplo", CompanyName = "Empresa de ejemplo", Series = "A-001", PageWidthMm = 210, PageHeightMm = 148, MaxLines = 12, TemplateFile = "empresa-ejemplo.png" });
+                saved.SelectedDocumentFormat = 1;
+                Storage.WriteJson(configPath, saved);
+                Settings configuredFormats = Storage.ReadJson<Settings>(configPath); configuredFormats.Validate();
+                Check(configuredFormats.SelectedDocumentFormat == 1 && configuredFormats.DocumentFormats[1].CompanyName == "Empresa de ejemplo" && configuredFormats.DocumentFormats[1].TemplateFile == "empresa-ejemplo.png", "Formatos de varias empresas persisten sin mezclarse con el perfil de impresora");
+                Settings legacyFormats = new Settings { DocumentFormats = null, SelectedDocumentFormat = 9, DocumentFormatVersion = 0 };
+                legacyFormats.UpgradeDocumentFormats(); legacyFormats.Validate();
+                Check(legacyFormats.DocumentFormats.Count == 1 && legacyFormats.SelectedDocumentFormat == 0 && legacyFormats.DocumentFormats[0].Id == "bodoni-nota-venta", "Configuración anterior migra al formato Bodoni sin perder compatibilidad");
+                RejectInvalidData(delegate { new DocumentFormat { Id = "ruta/no-valida" }.Validate(); }, "Identificador de formato inseguro rechazado");
+                RejectInvalidData(delegate { new DocumentFormat { PageWidthMm = 20 }.Validate(); }, "Tamaño de papel inválido rechazado");
                 saved.Profiles[1].PrintSeries = true; saved.UpgradeTemplate();
                 Check(!saved.Profiles[1].PrintSeries && saved.Profiles[1].OffsetX == 1.25m, "Perfiles anteriores evitan duplicar serie y conservan la calibración");
                 saved.Profiles[1].PrintSeries = true; saved.UpgradeTemplate();

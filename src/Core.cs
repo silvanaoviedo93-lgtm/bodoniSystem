@@ -60,12 +60,61 @@ namespace Bodoni
         public override string ToString() { return Name; }
     }
 
+    public class DocumentFormat
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string CompanyName { get; set; }
+        public string Series { get; set; }
+        public decimal PageWidthMm { get; set; }
+        public decimal PageHeightMm { get; set; }
+        public int MaxLines { get; set; }
+        public string TemplateFile { get; set; }
+
+        public DocumentFormat()
+        {
+            Id = "bodoni-nota-venta";
+            Name = "Nota de venta Bodoni";
+            CompanyName = "Bodoni";
+            Series = "001-001-000";
+            PageWidthMm = 200;
+            PageHeightMm = 145;
+            MaxLines = 10;
+            TemplateFile = "";
+        }
+
+        public void Validate()
+        {
+            if (String.IsNullOrWhiteSpace(Id) || Id.Length > 50) throw new InvalidDataException("El identificador del formato no es válido.");
+            foreach (char character in Id)
+                if (!Char.IsLetterOrDigit(character) && character != '-' && character != '_')
+                    throw new InvalidDataException("El identificador del formato solo admite letras, números, guion y guion bajo.");
+            if (String.IsNullOrWhiteSpace(Name) || Name.Length > 100) throw new InvalidDataException("El nombre del formato no es válido.");
+            if (String.IsNullOrWhiteSpace(CompanyName) || CompanyName.Length > 150) throw new InvalidDataException("El nombre de la empresa no es válido.");
+            if (String.IsNullOrWhiteSpace(Series) || Series.Length > 30) throw new InvalidDataException("La serie del formato no es válida.");
+            if (PageWidthMm < 50 || PageWidthMm > 500 || PageHeightMm < 50 || PageHeightMm > 500) throw new InvalidDataException("El tamaño de papel del formato no es válido.");
+            if (MaxLines < 1 || MaxLines > 50) throw new InvalidDataException("La cantidad de filas del formato no es válida.");
+            if (!String.IsNullOrWhiteSpace(TemplateFile) && Path.GetFileName(TemplateFile) != TemplateFile)
+                throw new InvalidDataException("La plantilla debe indicar un nombre de archivo, no una ruta.");
+        }
+
+        public override string ToString() { return Name; }
+    }
+
     public class Settings
     {
         public List<Profile> Profiles { get; set; }
         public int SelectedProfile { get; set; }
         public int TemplateVersion { get; set; }
-        public Settings() { Profiles = new List<Profile> { new Profile() }; }
+        public List<DocumentFormat> DocumentFormats { get; set; }
+        public int SelectedDocumentFormat { get; set; }
+        public int DocumentFormatVersion { get; set; }
+        public Settings()
+        {
+            Profiles = new List<Profile> { new Profile() };
+            DocumentFormats = new List<DocumentFormat> { new DocumentFormat() };
+            DocumentFormatVersion = 1;
+        }
         public void UpgradeTemplate()
         {
             if (TemplateVersion >= 1) return;
@@ -74,14 +123,29 @@ namespace Bodoni
             foreach (Profile profile in Profiles) profile.PrintSeries = false;
             TemplateVersion = 1;
         }
+        public void UpgradeDocumentFormats()
+        {
+            if (DocumentFormats == null || DocumentFormats.Count == 0)
+                DocumentFormats = new List<DocumentFormat> { new DocumentFormat() };
+            if (SelectedDocumentFormat < 0 || SelectedDocumentFormat >= DocumentFormats.Count) SelectedDocumentFormat = 0;
+            DocumentFormatVersion = 1;
+        }
         public void Validate()
         {
+            UpgradeDocumentFormats();
             if (Profiles == null || Profiles.Count == 0) throw new InvalidDataException("No hay perfiles de impresión.");
             if (SelectedProfile < 0 || SelectedProfile >= Profiles.Count) SelectedProfile = 0;
             foreach (Profile p in Profiles)
             {
                 if (p == null || String.IsNullOrWhiteSpace(p.Name) || Math.Abs(p.OffsetX) > 10 || Math.Abs(p.OffsetY) > 10 || p.FontScale < .8m || p.FontScale > 1.2m)
                     throw new InvalidDataException("El perfil de impresión no es válido.");
+            }
+            HashSet<string> identifiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DocumentFormat format in DocumentFormats)
+            {
+                if (format == null) throw new InvalidDataException("Hay un formato de documento vacío.");
+                format.Validate();
+                if (!identifiers.Add(format.Id)) throw new InvalidDataException("Hay formatos de documento con el mismo identificador.");
             }
         }
     }
