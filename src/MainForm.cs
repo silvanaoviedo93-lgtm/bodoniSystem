@@ -133,7 +133,7 @@ namespace Bodoni
             AddField(fields, "Correo", email, 0, 4); fields.SetColumnSpan(email, 3);
             left.Controls.Add(fields, 0, 2);
             FlowLayoutPanel detail = Flow();
-            detail.Controls.Add(new Label { Text = "02  Detalle manual", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(0, 8, 12, 0) });
+            detail.Controls.Add(new Label { Text = "02  Detalle · llena P. unitario o Importe total", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(0, 8, 12, 0) });
             detail.Controls.Add(Button("+ Fila", delegate { if (!CanEditWork()) return; if (grid.Rows.Count < 10) { grid.Rows.Add(); Changed(null, EventArgs.Empty); } else ShowInfo("La plantilla tiene diez filas disponibles."); }));
             detail.Controls.Add(Button("− Fila", delegate { if (!CanEditWork()) return; if (grid.CurrentRow != null) { grid.Rows.Remove(grid.CurrentRow); Changed(null, EventArgs.Empty); } }));
             left.Controls.Add(detail, 0, 3);
@@ -148,7 +148,7 @@ namespace Bodoni
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Quantity", HeaderText = "Cant.", FillWeight = 16 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Description", HeaderText = "Descripción", FillWeight = 49 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "UnitPrice", HeaderText = "P. unitario", FillWeight = 18 });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Amount", HeaderText = "Importe", FillWeight = 18, ReadOnly = true });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Amount", HeaderText = "Importe total", FillWeight = 18 });
             foreach (DataGridViewColumn column in grid.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[0].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -301,7 +301,16 @@ namespace Bodoni
             if (!refreshing) grid.EndEdit();
             Draft draft = new Draft { Customer = customer.Text, Identification = identification.Text, Address = address.Text, Phone = phone.Text, Email = email.Text, Date = date.Value.ToString("yyyy-MM-dd") };
             foreach (DataGridViewRow row in grid.Rows)
-                draft.Lines.Add(new DraftLine { Quantity = Convert.ToString(row.Cells[0].Value), Description = Convert.ToString(row.Cells[1].Value), UnitPrice = Convert.ToString(row.Cells[2].Value) });
+            {
+                string unitPrice = Convert.ToString(row.Cells[2].Value);
+                draft.Lines.Add(new DraftLine
+                {
+                    Quantity = Convert.ToString(row.Cells[0].Value),
+                    Description = Convert.ToString(row.Cells[1].Value),
+                    UnitPrice = unitPrice,
+                    LineAmount = String.IsNullOrWhiteSpace(unitPrice) ? Convert.ToString(row.Cells[3].Value) : ""
+                });
+            }
             return draft;
         }
         void SetDraft(Draft draft)
@@ -313,7 +322,12 @@ namespace Bodoni
             foreach (DraftLine line in draft.Lines) if (line == null) throw new ArgumentException("El borrador contiene una fila inválida.");
             loading = true;
             customer.Text = draft.Customer ?? ""; identification.Text = draft.Identification ?? ""; address.Text = draft.Address ?? ""; phone.Text = draft.Phone ?? ""; email.Text = draft.Email ?? ""; date.Value = savedDate;
-            grid.Rows.Clear(); foreach (DraftLine line in draft.Lines) grid.Rows.Add(line.Quantity, line.Description, line.UnitPrice, "");
+            grid.Rows.Clear();
+            foreach (DraftLine line in draft.Lines)
+            {
+                int row = grid.Rows.Add(line.Quantity, line.Description, line.UnitPrice, line.LineAmount);
+                grid.Rows[row].Cells[3].ReadOnly = !String.IsNullOrWhiteSpace(line.UnitPrice);
+            }
             if (grid.Rows.Count == 0) grid.Rows.Add();
             loading = false; RefreshPreview();
         }
@@ -331,6 +345,7 @@ namespace Bodoni
             Draft draft = ReadDraft();
             foreach (DataGridViewRow row in grid.Rows)
             {
+                row.Cells[3].ReadOnly = !String.IsNullOrWhiteSpace(Convert.ToString(row.Cells[2].Value));
                 row.Cells[3].Value = "";
                 try
                 {
@@ -464,6 +479,10 @@ namespace Bodoni
             ((TextBox)grid.EditingControl).Text = "101";
             grid.EndEdit();
             if (!total.Text.EndsWith("50.25")) throw new Exception("La edición del detalle no actualiza el total.");
+            grid.Rows[0].Cells[2].Value = "";
+            grid.Rows[0].Cells[3].Value = "7.50";
+            Changed(null, EventArgs.Empty);
+            if (grid.Rows[0].Cells[3].ReadOnly || !total.Text.EndsWith("32.50")) throw new Exception("El importe total no se puede ingresar directamente cuando P. unitario está vacío.");
             customer.Text = "";
             if (!validation.Text.Contains("cliente")) throw new Exception("No se valida el cliente desde la pantalla.");
             dirty = false;

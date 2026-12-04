@@ -18,7 +18,7 @@ El pie autoriza **004026–004225**. La alerta de últimos diez comienza al qued
 
 1. Abre **Bodoni.Red.exe** desde una carpeta local fija. Sigue GUIA_RED.md para configurar un solo principal y conectar los secundarios. Los prototipos anteriores se conservan pero no sincronizan números.
 2. La plantilla de Bodoni, con su logo y todos los textos fijos, aparece automáticamente junto con datos ficticios de $50 o el último borrador recuperado. Puedes pulsar **Nueva** para empezar en blanco o **Ejemplo $50** para volver a la muestra.
-3. Ingresa cantidad, descripción y precio unitario. Puedes utilizar coma o punto decimal, sin separadores de miles. Los importes se calculan al terminar de editar la celda.
+3. Ingresa cantidad y descripción; completa **P. unitario** para calcular el importe, o déjalo vacío y escribe directamente **Importe total**. Puedes utilizar coma o punto decimal, sin separadores de miles. El importe directo admite hasta dos decimales.
 4. La plantilla original ya viene dentro del programa; no necesitas seleccionarla. **Cambiar plantilla** permite cargar otro archivo completo si luego cambias de formulario. No uses el recorte del encabezado: se necesita el formulario completo, sin márgenes externos ni inclinación.
 5. Revisa los datos sobre la imagen. Puedes activar o desactivar las guías de campos; las guías tampoco aparecen en el PDF.
 6. Pulsa **PDF con plantilla** para guardar el documento completo con logo, encabezado, líneas y datos. Utiliza **PDF solo datos** cuando vayas a imprimir en las hojas que ya tienen ese diseño.
@@ -47,8 +47,8 @@ Si unas zonas calzan y otras no, registra qué campo se desplaza y cuántos mil�
 ## Lo que puedes revisar ahora
 
 - Cliente, identificación, dirección, teléfono, correo y fecha.
-- Hasta diez conceptos, con cantidad, descripción y precio manuales.
-- Cantidades de hasta tres decimales y precios de hasta cuatro; el precio impreso conserva los decimales necesarios. Importes y total se redondean a dos decimales.
+- Hasta diez conceptos, con cantidad y descripción; puedes ingresar precio unitario para calcular el importe o el importe total directamente por línea.
+- Cantidades de hasta tres decimales y precios unitarios de hasta cuatro; importes directos admiten dos decimales. Importes calculados y total se redondean a dos decimales.
 - Suma por línea con cálculo decimal y redondeo de mitades hacia arriba.
 - Guardado y apertura de borradores, incluso incompletos, en archivos **.bodoni.json**.
 - Aviso antes de descartar cambios sin guardar.

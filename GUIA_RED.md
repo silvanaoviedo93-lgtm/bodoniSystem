@@ -83,7 +83,7 @@ Los equipos deben poder comunicarse dentro de la misma red local. Una red Wi-Fi 
 
 ## 5. Emitir una venta con número real
 
-1. Pulsa **Nueva** y completa el cliente, fecha y conceptos.
+1. Pulsa **Nueva** y completa el cliente y la fecha. En cada concepto, ingresa cantidad y descripción; completa **P. unitario** para que Bodoni calcule el importe, o déjalo vacío y escribe directamente **Importe total**. Usa solo uno de esos campos de precio por línea. El importe directo admite hasta dos decimales.
 2. Revisa importes y distribución. Los PDF de un borrador siguen mostrando **PRUEBA** y no consumen un número.
 3. Pulsa **Emitir y asignar número** y confirma la emisión de esa venta real.
 4. El principal guarda juntos la nota y el siguiente consecutivo. La primera será **004122** si no hubo otra emisión anterior.

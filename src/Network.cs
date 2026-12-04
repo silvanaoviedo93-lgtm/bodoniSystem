@@ -59,6 +59,23 @@ namespace Bodoni
 
     public static class NoteRules
     {
+        public sealed class LegacyFingerprintDraft
+        {
+            public int Version { get; set; }
+            public string Customer { get; set; }
+            public string Identification { get; set; }
+            public string Address { get; set; }
+            public string Phone { get; set; }
+            public string Email { get; set; }
+            public string Date { get; set; }
+            public List<LegacyFingerprintLine> Lines { get; set; }
+        }
+        public sealed class LegacyFingerprintLine
+        {
+            public string Quantity { get; set; }
+            public string Description { get; set; }
+            public string UnitPrice { get; set; }
+        }
         static string Text(string value, string label)
         {
             string text = (value ?? "").Trim();
@@ -72,10 +89,35 @@ namespace Bodoni
             if (!DateTime.TryParseExact(draft.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) throw new ArgumentException("La fecha de la nota no es válida.");
             Draft normalized = new Draft { Customer = Text(draft.Customer, "Cliente"), Identification = Text(draft.Identification, "Identificación"), Address = Text(draft.Address, "Dirección"), Phone = Text(draft.Phone, "Teléfono"), Email = Text(draft.Email, "Correo"), Date = draft.Date };
             if (normalized.Customer.Length == 0) throw new ArgumentException("Ingresa el nombre del cliente antes de emitir.");
-            foreach (CalculatedLine line in Calculation.Lines(draft)) normalized.Lines.Add(new DraftLine { Quantity = line.Quantity.ToString("0.###", CultureInfo.InvariantCulture), UnitPrice = line.Price.ToString("0.00##", CultureInfo.InvariantCulture), Description = Text(line.Description, "Descripción") });
+            foreach (CalculatedLine line in Calculation.Lines(draft)) normalized.Lines.Add(new DraftLine
+            {
+                Quantity = line.Quantity.ToString("0.###", CultureInfo.InvariantCulture),
+                UnitPrice = line.HasUnitPrice ? line.Price.ToString("0.00##", CultureInfo.InvariantCulture) : "",
+                LineAmount = line.HasUnitPrice ? "" : Calculation.Money(line.Amount),
+                Description = Text(line.Description, "Descripción")
+            });
             return normalized;
         }
-        public static string Fingerprint(Draft draft) { return NetworkJson.Hash(NetworkJson.Serialize(Normalize(draft))); }
+        public static string Fingerprint(Draft draft)
+        {
+            Draft normalized = Normalize(draft);
+            bool usesDirectAmounts = normalized.Lines.Exists(delegate(DraftLine line) { return !String.IsNullOrWhiteSpace(line.LineAmount); });
+            if (usesDirectAmounts) return NetworkJson.Hash(NetworkJson.Serialize(normalized));
+            LegacyFingerprintDraft legacy = new LegacyFingerprintDraft
+            {
+                Version = normalized.Version,
+                Customer = normalized.Customer,
+                Identification = normalized.Identification,
+                Address = normalized.Address,
+                Phone = normalized.Phone,
+                Email = normalized.Email,
+                Date = normalized.Date,
+                Lines = new List<LegacyFingerprintLine>()
+            };
+            foreach (DraftLine line in normalized.Lines)
+                legacy.Lines.Add(new LegacyFingerprintLine { Quantity = line.Quantity, Description = line.Description, UnitPrice = line.UnitPrice });
+            return NetworkJson.Hash(NetworkJson.Serialize(legacy));
+        }
     }
 
     public class IssuedNote

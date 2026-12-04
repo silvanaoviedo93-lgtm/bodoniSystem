@@ -131,6 +131,17 @@ namespace Bodoni
                 Profile profile = new Profile();
                 List<CalculatedLine> lines = Calculation.Lines(sample);
                 Check(Calculation.Total(lines) == 50m, "100 × 0,25 + 2 × 12,50 = 50,00");
+                Draft directAmount = new Draft { Customer = "Cliente de prueba para importe directo" };
+                directAmount.Lines.Add(new DraftLine { Quantity = "3", Description = "Servicio con total directo", LineAmount = "45,50" });
+                List<CalculatedLine> directLines = Calculation.Lines(directAmount);
+                Check(Calculation.Total(directLines) == 45.50m && !directLines[0].HasUnitPrice, "Importe total directo se suma sin precio unitario");
+                Draft normalizedDirectAmount = NoteRules.Normalize(directAmount);
+                Check(normalizedDirectAmount.Lines[0].UnitPrice == "" && normalizedDirectAmount.Lines[0].LineAmount == "45.50" && NoteRules.Fingerprint(directAmount) == NoteRules.Fingerprint(normalizedDirectAmount), "Normalización y huella de red conservan el importe directo");
+                Check(!Layout.Build(directAmount, profile, true).Exists(delegate(TextItem item) { return item.Label == "Precio, fila 1"; }) && Layout.Build(directAmount, profile, true).Exists(delegate(TextItem item) { return item.Text == "45.50" && item.Label == "Importe, fila 1"; }), "PDF deja el precio unitario vacío y conserva el importe directo");
+                Draft missingPrices = new Draft(); missingPrices.Lines.Add(new DraftLine { Quantity = "1", Description = "Sin precio" });
+                Reject(delegate { Calculation.Lines(missingPrices); }, "Fila sin precio unitario ni importe directo rechazada");
+                directAmount.Lines[0].LineAmount = "45.501";
+                Reject(delegate { Calculation.Lines(directAmount); }, "Importe directo con más de dos decimales rechazado");
                 Check(Calculation.Number("0,25", "Precio") == Calculation.Number("0.25", "Precio"), "Coma y punto decimal equivalentes");
                 Reject(delegate { Calculation.Number("1,000.50", "Precio"); }, "Separadores de miles ambiguos rechazados");
                 Reject(delegate { Calculation.Number("NaN", "Precio"); }, "Valores no numéricos rechazados");

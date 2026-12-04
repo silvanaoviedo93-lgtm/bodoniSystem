@@ -1,4 +1,9 @@
 OK - 100 × 0,25 + 2 × 12,50 = 50,00
+OK - Importe total directo se suma sin precio unitario
+OK - Normalización y huella de red conservan el importe directo
+OK - PDF deja el precio unitario vacío y conserva el importe directo
+OK - Fila sin precio unitario ni importe directo rechazada
+OK - Importe directo con más de dos decimales rechazado
 OK - Coma y punto decimal equivalentes
 OK - Separadores de miles ambiguos rechazados
 OK - Valores no numéricos rechazados

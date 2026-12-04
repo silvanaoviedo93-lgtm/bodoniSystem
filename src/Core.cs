@@ -15,6 +15,7 @@ namespace Bodoni
         public string Quantity { get; set; }
         public string Description { get; set; }
         public string UnitPrice { get; set; }
+        public string LineAmount { get; set; }
     }
 
     public class Draft
@@ -159,6 +160,7 @@ namespace Bodoni
     public class CalculatedLine
     {
         public decimal Quantity, Price, Amount;
+        public bool HasUnitPrice;
         public string Description;
     }
 
@@ -182,17 +184,31 @@ namespace Bodoni
             foreach (DraftLine raw in draft.Lines)
             {
                 if (raw == null) throw new ArgumentException("Hay una fila inválida.");
-                if (String.IsNullOrWhiteSpace(raw.Quantity) && String.IsNullOrWhiteSpace(raw.Description) && String.IsNullOrWhiteSpace(raw.UnitPrice)) continue;
+                if (String.IsNullOrWhiteSpace(raw.Quantity) && String.IsNullOrWhiteSpace(raw.Description) && String.IsNullOrWhiteSpace(raw.UnitPrice) && String.IsNullOrWhiteSpace(raw.LineAmount)) continue;
                 int row = result.Count + 1;
                 decimal quantity = Number(raw.Quantity, "Cantidad de la fila " + row);
-                decimal price = Number(raw.UnitPrice, "Precio de la fila " + row);
                 if (quantity <= 0 || quantity > 1000000m) throw new ArgumentException("Fila " + row + ": la cantidad debe ser mayor que cero y no superar 1.000.000.");
-                if (price < 0 || price > 1000000000m) throw new ArgumentException("Fila " + row + ": el precio debe estar entre cero y 1.000.000.000.");
                 if (Decimal.Round(quantity, 3) != quantity) throw new ArgumentException("Fila " + row + ": utiliza hasta tres decimales en cantidad.");
-                if (Decimal.Round(price, 4) != price) throw new ArgumentException("Fila " + row + ": utiliza hasta cuatro decimales en precio.");
                 string description = (raw.Description ?? "").Trim();
                 if (description.Length == 0) throw new ArgumentException("Fila " + row + ": falta la descripción.");
-                result.Add(new CalculatedLine { Quantity = quantity, Price = price, Description = description, Amount = Decimal.Round(quantity * price, 2, MidpointRounding.AwayFromZero) });
+                bool hasUnitPrice = !String.IsNullOrWhiteSpace(raw.UnitPrice);
+                bool hasLineAmount = !String.IsNullOrWhiteSpace(raw.LineAmount);
+                if (!hasUnitPrice && !hasLineAmount) throw new ArgumentException("Fila " + row + ": ingresa el precio unitario o el importe total de la línea.");
+                decimal price = 0, amount;
+                if (hasUnitPrice)
+                {
+                    price = Number(raw.UnitPrice, "Precio de la fila " + row);
+                    if (price < 0 || price > 1000000000m) throw new ArgumentException("Fila " + row + ": el precio debe estar entre cero y 1.000.000.000.");
+                    if (Decimal.Round(price, 4) != price) throw new ArgumentException("Fila " + row + ": utiliza hasta cuatro decimales en precio.");
+                    amount = Decimal.Round(quantity * price, 2, MidpointRounding.AwayFromZero);
+                }
+                else
+                {
+                    amount = Number(raw.LineAmount, "Importe total de la fila " + row);
+                    if (amount < 0 || amount > 1000000000m) throw new ArgumentException("Fila " + row + ": el importe total debe estar entre cero y 1.000.000.000.");
+                    if (Decimal.Round(amount, 2) != amount) throw new ArgumentException("Fila " + row + ": utiliza hasta dos decimales en importe total.");
+                }
+                result.Add(new CalculatedLine { Quantity = quantity, Price = price, HasUnitPrice = hasUnitPrice, Description = description, Amount = amount });
             }
             if (result.Count == 0) throw new ArgumentException("Agrega al menos un concepto para generar el PDF.");
             if (result.Count > 10) throw new ArgumentException("El formulario tiene espacio para diez filas. Reduce el detalle antes de generar el PDF.");
@@ -331,7 +347,7 @@ namespace Bodoni
                 CalculatedLine line = lines[i]; double y = 64.7 + 6.18 * i;
                 Add(result, line.Quantity.ToString("0.###", Calculation.Invariant), "Cantidad, fila " + (i + 1), 1.4, y, 10.8, 8, false, true, false, profile);
                 Add(result, line.Description, "Descripción, fila " + (i + 1), 15, y, 131.5, 8, false, false, false, profile);
-                Add(result, line.Price.ToString("0.00##", Calculation.Invariant), "Precio, fila " + (i + 1), 148.7, y, 21, 8, false, true, false, profile);
+                if (line.HasUnitPrice) Add(result, line.Price.ToString("0.00##", Calculation.Invariant), "Precio, fila " + (i + 1), 148.7, y, 21, 8, false, true, false, profile);
                 Add(result, Calculation.Money(line.Amount), "Importe, fila " + (i + 1), 172.2, y, 26, 8, false, true, false, profile);
             }
             Add(result, Calculation.Money(Calculation.Total(lines)), "Total", 172.2, 131, 26, 11, false, true, false, profile);

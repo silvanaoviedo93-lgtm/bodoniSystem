@@ -1,3 +1,6 @@
+OK - Emisión TCP conserva el importe directo y deja vacío el precio unitario
+OK - Reintento de importe directo recupera la misma nota sin duplicar número
+OK - El registro central reabre y valida notas con importe directo
 OK - Anulación local conserva la original sin depender del cliente TCP
 OK - Último confirmado 004121; siguiente 004122 sin consumir al consultar
 OK - Un segundo proceso no puede abrir el mismo registro central

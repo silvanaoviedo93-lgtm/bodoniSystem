@@ -14,7 +14,7 @@ La primera versión guardará la información en la propia computadora y funcion
 | Documento principal | Nota de venta. |
 | Datos del cliente | Nombre, identificación, dirección, teléfono y correo. |
 | Fecha | Fecha de emisión mostrada en el documento. |
-| Detalle | Cantidad, descripción y precio unitario ingresados manualmente. |
+| Detalle | Cantidad y descripción; se ingresa precio unitario para calcular el importe o, alternativamente, el importe total directamente. |
 | Cálculos | Importe por línea y total del documento. |
 | Papel | Formulario preimpreso de 20 cm de ancho por 14,5 cm de alto. |
 | Salida | PDF de 200 × 145 mm en dos modalidades: con plantilla completa o solo datos para papel preimpreso. |
@@ -58,7 +58,7 @@ Las notas emitidas conservarán su contenido. La edición se realizará en borra
 
 - Moneda: dólares, con importes a dos decimales.
 - Cantidades mayores que cero y precios no negativos; cada concepto tendrá descripción.
-- Importe por línea: cantidad × precio unitario, redondeado a centavos.
+- Importe por línea: cantidad × precio unitario, redondeado a centavos, o importe total ingresado directamente.
 - Total: suma de los importes de las líneas.
 - Cálculo decimal con redondeo de mitades hacia arriba, pendiente de validación con el prototipo.
 - Sin cálculo automático de materiales, medidas, acabados ni margen de ganancia en esta entrega.
@@ -71,6 +71,8 @@ Ejemplo de aceptación:
 | 100 | Trabajo A | $0,25 | $25,00 |
 | 2 | Trabajo B | $12,50 | $25,00 |
 | | **Total esperado** | | **$50,00** |
+
+También se puede dejar vacío el precio unitario e ingresar directamente el importe de la línea. En ese caso se mantienen cantidad y descripción, el precio unitario queda en blanco en el PDF y el importe directo admite hasta dos decimales.
 
 ## PDF y alineación
 

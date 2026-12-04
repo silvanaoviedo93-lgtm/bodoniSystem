@@ -18,7 +18,7 @@ La plantilla completa está disponible en [modelo nota e venta.jpg](modelo%20not
 | Primera línea de cliente | «Sr. (es)» a la izquierda y «Fecha Emisión» a la derecha. | Nombre y fecha. |
 | Segunda línea de cliente | «Dirección» a la izquierda y «Teléfono» a la derecha. | Dirección y teléfono. |
 | Tercera línea de cliente | «C.I./R.U.C.» a la izquierda y «Mail» a la derecha. | Identificación y correo. |
-| Tabla central | Columnas «CANT.», «DESCRIPCION», «V. UNIT.» y «TOTAL». | Cantidad, descripción, precio unitario e importe en cada fila disponible. |
+| Tabla central | Columnas «CANT.», «DESCRIPCION», «V. UNIT.» y «TOTAL». | Cantidad, descripción e importe en cada fila disponible; el precio unitario se incluye solo si fue ingresado. |
 | Parte inferior derecha | Rótulo «TOTAL US$» y casilla del total. | Total de la nota dentro de la casilla. |
 | Parte inferior y pie | Firma autorizada, recibido conforme, leyendas y datos impresos del formulario. | Ninguno sobre los elementos ya preimpresos. |
 
@@ -33,6 +33,7 @@ La plantilla completa está disponible en [modelo nota e venta.jpg](modelo%20not
 - Las medidas de los campos se expresarán en milímetros. No se asumirá que los píxeles de la imagen equivalen directamente a las medidas del papel.
 - Se calibrará sobre una hoja real, empezando por la Epson L3250. Se comprobarán especialmente número, líneas del cliente, primera y última fila utilizada y total.
 - Si un texto o la cantidad de conceptos excede su espacio, se avisará antes de emitir. Los datos no deben invadir otras casillas, firmas ni pie.
+- Si se ingresa directamente el importe total de una línea, el precio unitario permanece vacío; la cantidad y descripción siguen siendo obligatorias.
 - Una prueba de alineación se identificará como prueba y no consumirá numeración real.
 
 ## Ubicaciones iniciales corregidas

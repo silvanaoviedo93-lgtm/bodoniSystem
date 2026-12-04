@@ -142,6 +142,25 @@ namespace Bodoni
             }
             using (CentralLedger reopened = new CentralLedger(path, config)) Check(reopened.Status().LastNumber == 4226 && reopened.Status().RemainingNumbers == 199, "Reinicio conserva nuevo rango, numeración y disponibilidad");
         }
+        static void VerifyDirectAmountNetwork(string temp)
+        {
+            NetworkConfig config = NetworkConfig.Principal(4121, 47831);
+            string path = Path.Combine(temp, "importe-directo", "registro.json");
+            string requestId = Guid.NewGuid().ToString("D");
+            Draft draft = Sample("IMPORTE DIRECTO");
+            draft.Lines.Clear();
+            draft.Lines.Add(new DraftLine { Quantity = "2", Description = "Servicio", LineAmount = "37,25" });
+            using (NumberServer server = new NumberServer(config, path, IPAddress.Loopback, 0))
+            {
+                NetworkConfig connection = config.ForClient("127.0.0.1"); connection.Port = server.Port;
+                NumberClient client = new NumberClient(connection);
+                IssuedNote issued = client.Issue(requestId, draft);
+                Check(issued.Number == 4122 && issued.Total == 37.25m && issued.Note.Lines[0].UnitPrice == "" && Calculation.Total(Calculation.Lines(issued.Note)) == 37.25m, "Emisión TCP conserva el importe directo y deja vacío el precio unitario");
+                Check(client.Issue(requestId, draft).Number == 4122 && client.Status().LastNumber == 4122, "Reintento de importe directo recupera la misma nota sin duplicar número");
+            }
+            using (CentralLedger reopened = new CentralLedger(path, config))
+                Check(reopened.Find(requestId).Total == 37.25m && reopened.Status().LastNumber == 4122, "El registro central reabre y valida notas con importe directo");
+        }
         public static int Run()
         {
             string output = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "entregables"); Directory.CreateDirectory(output);
@@ -152,6 +171,7 @@ namespace Bodoni
             try
             {
                 NetworkConfig config = NetworkConfig.Principal(4121, 47831);
+                VerifyDirectAmountNetwork(temp);
                 using (CentralLedger diagnostic = new CentralLedger(Path.Combine(temp, "diagnostico", "registro.json"), config))
                 {
                     string diagnosticId = Guid.NewGuid().ToString("D"); diagnostic.Issue(diagnosticId, Sample("ANULACIÓN LOCAL"), "TEST"); diagnostic.CancelLast(diagnosticId, "Error de cliente");
