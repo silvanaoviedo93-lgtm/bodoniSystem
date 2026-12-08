@@ -56,7 +56,7 @@ namespace Bodoni
         public decimal FontScale { get; set; }
         public bool PrintSeries { get; set; }
         // The supplied Bodoni form already includes the printed series.
-        public Profile() { Name = "Epson L3250"; FontScale = 1; PrintSeries = false; }
+        public Profile() { Name = Program.Company.Format.DefaultPrinterName; FontScale = 1; PrintSeries = false; }
         public override string ToString() { return Name; }
     }
 
@@ -250,9 +250,10 @@ namespace Bodoni
     {
         public static Bitmap Load()
         {
-            using (Stream stream = typeof(OriginalTemplate).Assembly.GetManifestResourceStream("Bodoni.Plantilla.jpg"))
+            string resource = Program.Company.Code == "TAITAN" ? "Bodoni.Taitan.Plantilla.png" : "Bodoni.Plantilla.jpg";
+            using (Stream stream = typeof(OriginalTemplate).Assembly.GetManifestResourceStream(resource))
             {
-                if (stream == null) throw new InvalidDataException("No se encontró la plantilla original dentro del programa. Vuelve a compilar incluyendo el recurso de Bodoni.");
+                if (stream == null) throw new InvalidDataException("No se encontró la plantilla original de " + Program.Company.DisplayName + " dentro del programa.");
                 using (Image image = Image.FromStream(stream)) return new Bitmap(image);
             }
         }
@@ -416,7 +417,9 @@ namespace Bodoni
 
     public static class Layout
     {
-        public const double PageWidth = 200, PageHeight = 145, PointsPerMm = 72 / 25.4;
+        public const double PointsPerMm = 72 / 25.4;
+        public static double PageWidth { get { return (double)Program.Company.Format.PageWidthMm; } }
+        public static double PageHeight { get { return (double)Program.Company.Format.PageHeightMm; } }
         // Positions match the supplied original, 2247 x 1534 pixels, mapped to
         // 200 x 145 mm. Physical printer calibration remains pending.
         public static List<TextItem> Build(Draft draft, Profile profile, bool strict)
@@ -426,13 +429,26 @@ namespace Bodoni
         public static List<TextItem> Build(Draft draft, Profile profile, bool strict, string number)
         {
             int parsedNumber;
-            if (number != "PRUEBA" && (number == null || number.Length != 6 || !Int32.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out parsedNumber) || parsedNumber < 1))
+            if (number != "PRUEBA" && (number == null || number.Length != Program.Company.Format.NumberDigits || !Int32.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out parsedNumber) || parsedNumber < 1))
                 throw new ArgumentException("El número debe provenir de una nota emitida por el principal.");
             List<TextItem> result = new List<TextItem>();
             if (draft == null) throw new ArgumentException("No hay datos para mostrar.");
             if (strict && String.IsNullOrWhiteSpace(draft.Customer)) throw new ArgumentException("Ingresa el nombre del cliente.");
             DateTime date;
             if (!DateTime.TryParseExact(draft.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) throw new ArgumentException("La fecha de emisión no es válida.");
+            if (Program.Company.Code == "TAITAN") BuildTaitan(result, draft, profile, number, date);
+            else BuildBodoni(result, draft, profile, number, date);
+            foreach (TextItem item in result)
+            {
+                double width = item.Face.Measure(item.Text, item.Size) / PointsPerMm;
+                if (strict && width > item.Width + .01) throw new ArgumentException(item.Label + ": el texto excede su espacio en la plantilla. Acórtalo o ajusta el tamaño de letra.");
+                if (strict && (item.StartX < 0 || item.StartX + width > PageWidth || item.Baseline > PageHeight || item.Baseline - item.Size / PointsPerMm < 0))
+                    throw new ArgumentException(item.Label + ": el ajuste coloca el texto fuera de la hoja.");
+            }
+            return result;
+        }
+        static void BuildBodoni(List<TextItem> result, Draft draft, Profile profile, string number, DateTime date)
+        {
             if (profile.PrintSeries) Add(result, Program.Company.Format.Series, "Serie", 156.5, 9.0, 42.2, 8.5, true, false, false, profile);
             bool practiceNumber = Program.PracticeMode && number != "PRUEBA";
             Add(result, practiceNumber ? "PRUEBA " + number : number, number == "PRUEBA" ? "Número de prueba" : "Número de nota", 156.5, 15.7, 42.2, practiceNumber ? 12 : 18, true, false, true, profile);
@@ -452,14 +468,30 @@ namespace Bodoni
                 Add(result, Calculation.Money(line.Amount), "Importe, fila " + (i + 1), 172.2, y, 26, 8, false, true, false, profile);
             }
             Add(result, Calculation.Money(Calculation.Total(lines)), "Total", 172.2, 131, 26, 11, false, true, false, profile);
-            foreach (TextItem item in result)
+        }
+        static void BuildTaitan(List<TextItem> result, Draft draft, Profile profile, string number, DateTime date)
+        {
+            if (profile.PrintSeries) Add(result, Program.Company.Format.Series, "Serie", 154.5, 15.6, 21, 8.5, true, false, false, profile);
+            bool practiceNumber = Program.PracticeMode && number != "PRUEBA";
+            Add(result, practiceNumber ? "PRUEBA " + number : number, number == "PRUEBA" ? "Número de prueba" : "Número de nota", 176.2, 18.6, 28.5, practiceNumber ? 10 : 15, true, false, true, profile);
+            Add(result, draft.Customer, "Cliente", 12.4, 36.1, 134.5, 8, false, false, false, profile);
+            Add(result, date.ToString("dd"), "Día", 165.2, 39.7, 10.1, 8, true, false, false, profile);
+            Add(result, date.ToString("MM"), "Mes", 176.3, 39.7, 10.1, 8, true, false, false, profile);
+            Add(result, date.ToString("yyyy"), "Año", 187.4, 39.7, 20.8, 8, true, false, false, profile);
+            Add(result, draft.Identification, "Identificación", 18.6, 43.2, 68.2, 8, false, false, false, profile);
+            Add(result, draft.Phone, "Teléfono", 103.8, 43.2, 43.1, 8, false, false, false, profile);
+            Add(result, draft.Address, "Dirección", 17.7, 50.2, 115.5, 8, false, false, false, profile);
+            Add(result, draft.Email, "Correo", 151.4, 50.2, 56.7, 8, false, false, false, profile);
+            List<CalculatedLine> lines = Calculation.Lines(draft);
+            for (int i = 0; i < lines.Count; i++)
             {
-                double width = item.Face.Measure(item.Text, item.Size) / PointsPerMm;
-                if (strict && width > item.Width + .01) throw new ArgumentException(item.Label + ": el texto excede su espacio en la plantilla. Acórtalo o ajusta el tamaño de letra.");
-                if (strict && (item.StartX < 0 || item.StartX + width > PageWidth || item.Baseline > PageHeight || item.Baseline - item.Size / PointsPerMm < 0))
-                    throw new ArgumentException(item.Label + ": el ajuste coloca el texto fuera de la hoja.");
+                CalculatedLine line = lines[i]; double y = 64.2 + 5.85 * i;
+                Add(result, line.Quantity.ToString("0.###", Calculation.Invariant), "Cantidad, fila " + (i + 1), 1.0, y, 12.0, 8, false, true, false, profile);
+                Add(result, line.Description, "Descripción, fila " + (i + 1), 16.0, y, 131.5, 8, false, false, false, profile);
+                if (line.HasUnitPrice) Add(result, line.Price.ToString("0.00##", Calculation.Invariant), "Precio, fila " + (i + 1), 149.2, y, 22.3, 8, false, true, false, profile);
+                Add(result, Calculation.Money(line.Amount), "Importe, fila " + (i + 1), 174.0, y, 34.0, 8, false, true, false, profile);
             }
-            return result;
+            Add(result, Calculation.Money(Calculation.Total(lines)), "Total", 174.0, 135.5, 34.0, 12, false, true, false, profile);
         }
         static void Add(List<TextItem> list, string text, string label, double x, double baseline, double width, double size, bool center, bool right, bool red, Profile profile)
         {
@@ -473,6 +505,11 @@ namespace Bodoni
             graphics.SetClip(page);
             graphics.FillRectangle(Brushes.White, page);
             if (template != null) graphics.DrawImage(template, page);
+            if (template != null && Program.Company.Code == "TAITAN")
+            {
+                double sx = page.Width / PageWidth, sy = page.Height / PageHeight;
+                graphics.FillRectangle(Brushes.White, page.Left + (float)(175.8 * sx), page.Top + (float)(12.8 * sy), (float)(30.6 * sx), (float)(7.2 * sy));
+            }
             double scale = page.Width / PageWidth;
             graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             using (StringFormat format = (StringFormat)StringFormat.GenericTypographic.Clone())
@@ -564,6 +601,8 @@ namespace Bodoni
             if (template != null)
                 content.Append("q ").Append(N(Layout.PageWidth * Layout.PointsPerMm)).Append(" 0 0 ")
                     .Append(N(Layout.PageHeight * Layout.PointsPerMm)).Append(" 0 0 cm /Template Do Q\n");
+            if (template != null && Program.Company.Code == "TAITAN")
+                content.Append("1 1 1 rg ").Append(N(175.8 * Layout.PointsPerMm)).Append(' ').Append(N((Layout.PageHeight - 20.0) * Layout.PointsPerMm)).Append(' ').Append(N(30.6 * Layout.PointsPerMm)).Append(' ').Append(N(7.2 * Layout.PointsPerMm)).Append(" re f\n");
             foreach (TextItem item in items)
             {
                 if (template != null && item.Label == "Serie") continue;
@@ -583,7 +622,7 @@ namespace Bodoni
             int infoId = objects.Count + 1;
             string documentNumber = "PRUEBA";
             foreach (TextItem item in items) if (item.Label == "Número de nota") documentNumber = item.Text;
-            objects.Add(A("<< /Title (Bodoni - " + (template == null ? "SOLO DATOS" : "CON PLANTILLA") + " - " + documentNumber + ") /Creator (Bodoni) >>"));
+            objects.Add(A("<< /Title (" + Program.Company.DisplayName + " - " + (template == null ? "SOLO DATOS" : "CON PLANTILLA") + " - " + documentNumber + ") /Creator (Bodoni) >>"));
             using (MemoryStream output = new MemoryStream())
             {
                 byte[] header = A("%PDF-1.4\n% Bodoni - datos de prueba\n"); output.Write(header, 0, header.Length);

@@ -16,9 +16,9 @@ namespace Bodoni
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            float width = Math.Min(ClientSize.Width - 32, (ClientSize.Height - 52) * 200f / 145f);
+            float width = Math.Min(ClientSize.Width - 32, (ClientSize.Height - 52) * (float)(Bodoni.Layout.PageWidth / Bodoni.Layout.PageHeight));
             if (width <= 0) return;
-            float height = width * 145f / 200;
+            float height = width * (float)(Bodoni.Layout.PageHeight / Bodoni.Layout.PageWidth);
             RectangleF page = new RectangleF((ClientSize.Width - width) / 2, (ClientSize.Height - height) / 2 + 9, width, height);
             using (Brush shadow = new SolidBrush(Color.FromArgb(35, 50, 70))) e.Graphics.FillRectangle(shadow, page.X + 3, page.Y + 3, page.Width, page.Height);
             Bodoni.Layout.Draw(e.Graphics, page, Items, Template, Guides);
@@ -173,7 +173,7 @@ namespace Bodoni
             right.RowStyles.Add(new RowStyle(SizeType.Absolute, 35)); right.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); right.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
             right.RowStyles.Add(new RowStyle(SizeType.Absolute, 92)); right.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
-            Label title = TextLabel("03  Vista previa sobre tu plantilla · 20 × 14,5 cm"); title.Font = new Font(Font, FontStyle.Bold); right.Controls.Add(title, 0, 0);
+            Label title = TextLabel("03  Vista previa sobre tu plantilla · " + Program.Company.Format.PageWidthMm + " × " + Program.Company.Format.PageHeightMm + " mm"); title.Font = new Font(Font, FontStyle.Bold); right.Controls.Add(title, 0, 0);
             FlowLayoutPanel templateActions = Flow();
             templateActions.Controls.Add(Button("Cambiar plantilla", ImportTemplate));
             guides.Text = "Guías de campos"; guides.AutoSize = true; guides.Checked = false; preview.Guides = false; guides.Padding = new Padding(0, 8, 0, 0);
@@ -201,7 +201,7 @@ namespace Bodoni
             Button export = Button("PDF con plantilla", delegate { ExportPdf(true); }); export.BackColor = Blue; export.ForeColor = Color.White;
             exportRow.Controls.Add(export);
             exportRow.Controls.Add(Button("PDF solo datos", delegate { ExportPdf(false); }));
-            exportRow.Controls.Add(Button("Cómo imprimir", delegate { ShowInfo("PDF CON PLANTILLA\nIncluye logo, textos, líneas y datos. Para papel blanco.\n\nPDF SOLO DATOS\nPara el formulario que ya tiene el diseño impreso.\n\nPapel de 200 × 145 mm, Tamaño real o 100 %, sin ajustar a página. Las guías no se imprimen.\n\nUn borrador muestra PRUEBA. Después de Emitir, ambos PDF conservan el número asignado por el principal. Reimprimir no consume otro número."); }));
+            exportRow.Controls.Add(Button("Cómo imprimir", delegate { ShowInfo("PDF CON PLANTILLA\nIncluye logo, textos, líneas y datos. Para papel blanco.\n\nPDF SOLO DATOS\nPara el formulario que ya tiene el diseño impreso.\n\nPapel de " + Program.Company.Format.PageWidthMm + " × " + Program.Company.Format.PageHeightMm + " mm, Tamaño real o 100 %, sin ajustar a página. Las guías no se imprimen.\n\nUn borrador muestra PRUEBA. Después de Emitir, ambos PDF conservan el número asignado por el principal. Reimprimir no consume otro número."); }));
             right.Controls.Add(exportRow, 0, 5); return right;
         }
         void ConfigureNumber(NumericUpDown input, decimal min, decimal max, decimal increment, int decimals)
@@ -214,6 +214,8 @@ namespace Bodoni
             try { if (File.Exists(Storage.ConfigPath)) { settings = Storage.ReadJson<Settings>(Storage.ConfigPath); if (settings == null) throw new InvalidDataException("Archivo vacío."); settings.Validate(); } }
             catch (Exception ex) { settings = new Settings(); ShowInfo("No se pudieron cargar los perfiles. Se usarán valores iniciales.\n\n" + ex.Message); }
             settings.UpgradeTemplate();
+            for (int i = 0; i < settings.DocumentFormats.Count; i++)
+                if (String.Equals(settings.DocumentFormats[i].Id, Program.Company.Format.Id, StringComparison.OrdinalIgnoreCase)) settings.SelectedDocumentFormat = i;
             loading = true; profiles.Items.Clear(); foreach (Profile profile in settings.Profiles) profiles.Items.Add(profile);
             profiles.SelectedIndex = settings.SelectedProfile; loading = false;
         }
@@ -423,7 +425,7 @@ namespace Bodoni
                     if (current.Cancelled) throw new InvalidOperationException("Esta nota está anulada y se conserva para consulta. No se genera un PDF válido de una nota anulada.");
                 }
                 Draft draft = ReadDraft(); Bodoni.Layout.Build(draft, ActiveProfile, true, WorkNumber);
-                using (SaveFileDialog dialog = new SaveFileDialog { Title = includeTemplate ? "Guardar PDF completo con plantilla" : "Guardar PDF SOLO DATOS para papel preimpreso", Filter = "Documento PDF|*.pdf", DefaultExt = "pdf", FileName = "Bodoni-" + (Program.PracticeMode ? "PRACTICA-" : "") + WorkNumber + (includeTemplate ? "-completa.pdf" : "-solo-datos.pdf"), InitialDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "entregables"), OverwritePrompt = true })
+                using (SaveFileDialog dialog = new SaveFileDialog { Title = includeTemplate ? "Guardar PDF completo con plantilla" : "Guardar PDF SOLO DATOS para papel preimpreso", Filter = "Documento PDF|*.pdf", DefaultExt = "pdf", FileName = Program.Company.DisplayName + "-" + (Program.PracticeMode ? "PRACTICA-" : "") + WorkNumber + (includeTemplate ? "-completa.pdf" : "-solo-datos.pdf"), InitialDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "entregables"), OverwritePrompt = true })
                 {
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     SavePdfForMode(dialog.FileName, draft, includeTemplate);
@@ -489,7 +491,9 @@ namespace Bodoni
         }
         internal void VerifyStartup(string expectedCustomer, decimal expectedTotal)
         {
-            if (preview.Template == null || preview.Template.Width != 2247 || preview.Template.Height != 1534)
+            int expectedWidth = Program.Company.Code == "TAITAN" ? 2201 : 2247;
+            int expectedHeight = Program.Company.Code == "TAITAN" ? 1494 : 1534;
+            if (preview.Template == null || preview.Template.Width != expectedWidth || preview.Template.Height != expectedHeight)
                 throw new Exception("No se cargó la plantilla original incluida.");
             if (customer.Text != expectedCustomer || !total.Text.EndsWith(Calculation.Money(expectedTotal)))
                 throw new Exception("No se recuperaron automáticamente los datos esperados al abrir.");

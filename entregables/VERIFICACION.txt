@@ -48,6 +48,10 @@ OK - Empresa Taitan inicia después de 325 y presenta 0000326
 OK - Taitan usa datos y serie separados de Bodoni
 OK - Empresa desconocida en TXT rechazada sin adivinar formato
 OK - empresa-activa.txt selecciona Taitan sin preguntas
+OK - Taitan separa la fecha en día, mes y año
+OK - Taitan coloca número inicial y total de muestra
+OK - Plantilla original A5 de Taitan incrustada
+OK - PDF Taitan mide 210 × 148 mm y conserva 0000326
 OK - Formatos de varias empresas persisten sin mezclarse con el perfil de impresora
 OK - Configuración anterior migra a Bodoni y agrega Hugo A5 sin perder compatibilidad
 OK - Identificador de formato inseguro rechazado

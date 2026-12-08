@@ -36,7 +36,7 @@ namespace Bodoni
                 Company = CompanyConfiguration.Load(AppDomain.CurrentDomain.BaseDirectory);
                 Storage.Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, PracticeMode ? Company.PracticeDataFolder : Company.DataFolder);
                 Directory.CreateDirectory(Storage.Root);
-                if (!PracticeMode) Storage.ImportLegacyPrintingAndDraft();
+                if (!PracticeMode && Company.Code == "BODONI") Storage.ImportLegacyPrintingAndDraft();
                 using (FileStream lease = new FileStream(Path.Combine(Storage.Root, "cliente-abierto.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 {
                     if (PracticeMode) PreparePractice();
@@ -233,6 +233,35 @@ namespace Bodoni
                 File.WriteAllText(Path.Combine(companyFolder, "empresa-activa.txt"), "TAITAN\r\n", Encoding.UTF8);
                 Check(CompanyConfiguration.Load(companyFolder).Code == "TAITAN", "empresa-activa.txt selecciona Taitan sin preguntas");
                 File.Delete(Path.Combine(companyFolder, "empresa-activa.txt")); Directory.Delete(companyFolder);
+                CompanyConfiguration previousCompany = Program.Company;
+                try
+                {
+                    Program.Company = taitan;
+                    Draft taitanSample = new Draft { Customer = "Constructora Andina S.A.", Identification = "0999999999001", Phone = "0991234567", Address = "Av. Principal y Calle 3", Email = "info@andina.com", Date = "2026-12-08" };
+                    taitanSample.Lines.Add(new DraftLine { Quantity = "5", Description = "Sellos automáticos personalizados", UnitPrice = "12" });
+                    taitanSample.Lines.Add(new DraftLine { Quantity = "1", Description = "Almohadilla de repuesto", UnitPrice = "6.50" });
+                    taitanSample.Lines.Add(new DraftLine { Quantity = "2", Description = "Tinta para sello (30 ml)", UnitPrice = "4" });
+                    List<TextItem> taitanItems = Layout.Build(taitanSample, new Profile(), true, "0000326");
+                    Check(taitanItems.Exists(delegate(TextItem item) { return item.Label == "Día" && item.Text == "08"; }) && taitanItems.Exists(delegate(TextItem item) { return item.Label == "Año" && item.Text == "2026"; }), "Taitan separa la fecha en día, mes y año");
+                    Check(taitanItems.Exists(delegate(TextItem item) { return item.Label == "Número de nota" && item.Text == "0000326"; }) && taitanItems.Exists(delegate(TextItem item) { return item.Label == "Total" && item.Text == "74.50"; }), "Taitan coloca número inicial y total de muestra");
+                    using (Bitmap taitanTemplate = OriginalTemplate.Load())
+                    {
+                        Check(taitanTemplate.Width == 2201 && taitanTemplate.Height == 1494, "Plantilla original A5 de Taitan incrustada");
+                        byte[] taitanComplete = Pdf.Create(taitanItems, taitanTemplate);
+                        byte[] taitanData = Pdf.Create(taitanItems);
+                        string taitanRaw = Encoding.ASCII.GetString(taitanComplete);
+                        Check(taitanRaw.Contains("/MediaBox [0 0 595.27559 419.52756]") && taitanRaw.Contains("(0000326) Tj"), "PDF Taitan mide 210 × 148 mm y conserva 0000326");
+                        Storage.WriteBytes(Path.Combine(output, "Taitan-PRUEBA-0000326-completa.pdf"), taitanComplete);
+                        Storage.WriteBytes(Path.Combine(output, "Taitan-PRUEBA-0000326-solo-datos.pdf"), taitanData);
+                        using (Bitmap bitmap = new Bitmap(1680, 1184))
+                        using (Graphics graphics = Graphics.FromImage(bitmap))
+                        {
+                            Layout.Draw(graphics, new RectangleF(0, 0, bitmap.Width, bitmap.Height), taitanItems, taitanTemplate, false);
+                            bitmap.Save(Path.Combine(output, "Taitan-PRUEBA-0000326-vista.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                }
+                finally { Program.Company = previousCompany; }
                 saved.DocumentFormats.Add(new DocumentFormat { Id = "empresa-ejemplo", Name = "Nota de empresa de ejemplo", CompanyName = "Empresa de ejemplo", Series = "A-001", PageWidthMm = 210, PageHeightMm = 148, MaxLines = 12, TemplateFile = "empresa-ejemplo.png" });
                 saved.SelectedDocumentFormat = 2;
                 Storage.WriteJson(configPath, saved);
