@@ -66,7 +66,7 @@ namespace Bodoni
         }
         void ValidateReceipt(IssuedNote receipt)
         {
-            if (receipt.RequestId != State.RequestId || receipt.ServerId != State.ServerId || receipt.Series != "001-001-000" || receipt.Number < 1 || receipt.Number > 999999 || receipt.Fingerprint != NoteRules.Fingerprint(State.Draft) || receipt.Fingerprint != NoteRules.Fingerprint(receipt.Note) || receipt.Total != Calculation.Total(Calculation.Lines(receipt.Note)))
+            if (receipt.RequestId != State.RequestId || receipt.ServerId != State.ServerId || receipt.Series != Program.Company.Format.Series || receipt.Number < 1 || receipt.Number > Program.Company.MaxNumber || receipt.Fingerprint != NoteRules.Fingerprint(State.Draft) || receipt.Fingerprint != NoteRules.Fingerprint(receipt.Note) || receipt.Total != Calculation.Total(Calculation.Lines(receipt.Note)))
                 throw new InvalidDataException("La nota recibida no coincide con la solicitud pendiente. Se mantendrá para su recuperación.");
         }
         public void Complete(IssuedNote receipt)

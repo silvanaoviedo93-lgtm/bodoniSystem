@@ -33,7 +33,7 @@ namespace Bodoni
         public string ServerId { get; set; }
         public int InitialLast { get; set; }
         public bool Initialized { get; set; }
-        public NetworkConfig() { Role = "Cliente"; Host = ""; Port = 47831; InitialLast = 4121; }
+        public NetworkConfig() { Role = "Cliente"; Host = ""; Port = 47831; InitialLast = Program.Company.InitialLast; }
         public void Validate()
         {
             Guid id;
@@ -135,7 +135,7 @@ namespace Bodoni
         public bool Cancelled { get; set; }
         public string CancellationReason { get; set; }
         public string CancelledUtc { get; set; }
-        public string DisplayNumber { get { return Number.ToString("D6", CultureInfo.InvariantCulture); } }
+        public string DisplayNumber { get { return Program.Company.FormatNumber(Number); } }
     }
     public class NoteSummary
     {
@@ -203,14 +203,14 @@ namespace Bodoni
                     if (state.Version < 4)
                     {
                         CentralState upgraded = NetworkJson.Copy(state); upgraded.Version = 4;
-                        if (state.Version < 3) { upgraded.Authorization = PrintAuthorization.OriginalTemplate(); upgraded.AuthorizationHistory = new List<PrintAuthorization>(); }
+                        if (state.Version < 3) { upgraded.Authorization = Program.Company.InitialAuthorization; upgraded.AuthorizationHistory = new List<PrintAuthorization>(); }
                         Commit(upgraded); state = upgraded;
                     }
                 }
                 else
                 {
                     if (config.Initialized || File.Exists(marker)) throw new InvalidDataException("Falta el registro de un principal que ya fue inicializado. No se reiniciará el consecutivo: recupera sus datos antes de emitir.");
-                    state = new CentralState { Version = 4, Authorization = PrintAuthorization.OriginalTemplate(), AuthorizationHistory = new List<PrintAuthorization>(), ServerId = config.ServerId, Series = "001-001-000", InitialLast = config.InitialLast, LastNumber = config.InitialLast, Notes = new List<IssuedNote>() };
+                    state = new CentralState { Version = 4, Authorization = Program.Company.InitialAuthorization, AuthorizationHistory = new List<PrintAuthorization>(), ServerId = config.ServerId, Series = Program.Company.Format.Series, InitialLast = config.InitialLast, LastNumber = config.InitialLast, Notes = new List<IssuedNote>() };
                     Commit(state);
                 }
                 if (!File.Exists(marker)) Storage.WriteBytes(marker, Encoding.ASCII.GetBytes(config.ServerId));
@@ -219,7 +219,7 @@ namespace Bodoni
         }
         void ValidateState(string expectedId)
         {
-            if (state == null || state.Version < 1 || state.Version > 4 || state.ServerId != expectedId || state.Series != "001-001-000" || state.Notes == null || state.InitialLast < 0 || state.LastNumber > 999999 || state.LastNumber != state.InitialLast + state.Notes.Count)
+            if (state == null || state.Version < 1 || state.Version > 4 || state.ServerId != expectedId || state.Series != Program.Company.Format.Series || state.Notes == null || state.InitialLast < 0 || state.LastNumber > Program.Company.MaxNumber || state.LastNumber != state.InitialLast + state.Notes.Count)
                 throw new InvalidDataException("El registro central no coincide con esta conexión o su secuencia no es válida. No se reiniciará.");
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < state.Notes.Count; i++)
@@ -316,7 +316,7 @@ namespace Bodoni
                 if (authorizationBlock != null) throw new AuthorizationException(authorizationBlock);
                 string numberBlock = AuthorizationRules.NumberBlockReason(state.Authorization, ReusableLast ? state.LastNumber : state.LastNumber + 1);
                 if (numberBlock != null) throw new AuthorizationException(numberBlock);
-                if (state.LastNumber >= 999999 && !ReusableLast) throw new ArgumentException("Se agotó el formato de seis dígitos. No se reiniciará la numeración.");
+                if (state.LastNumber >= Program.Company.MaxNumber && !ReusableLast) throw new ArgumentException("Se agotó el formato de numeración. No se reiniciará la numeración.");
                 IssuedNote issued = new IssuedNote { RequestId = requestId, ServerId = state.ServerId, Series = state.Series, Number = ReusableLast ? state.LastNumber : state.LastNumber + 1, IssuedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), Computer = (computer ?? "").Substring(0, Math.Min(80, (computer ?? "").Length)), Fingerprint = fingerprint, Note = normalized, Total = Calculation.Total(Calculation.Lines(normalized)) };
                 issued.Authorization = NetworkJson.Copy(state.Authorization);
                 CentralState candidate = NetworkJson.Copy(state); candidate.Version = 4; candidate.LastNumber = issued.Number;

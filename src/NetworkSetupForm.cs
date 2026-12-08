@@ -20,7 +20,7 @@ namespace Bodoni
         {
             Text = "Red y consecutivo compartido"; Size = new Size(650, 545); MinimumSize = Size; MaximumSize = Size;
             StartPosition = FormStartPosition.CenterParent; Font = new Font("Segoe UI", 9); MaximizeBox = false; MinimizeBox = false;
-            principal = current != null && current.Role == "Principal" ? NetworkJson.Copy(current) : NetworkConfig.Principal(4121, 47831);
+            principal = current != null && current.Role == "Principal" ? NetworkJson.Copy(current) : NetworkConfig.Principal(Program.Company.InitialLast, 47831);
             client = current != null && current.Role == "Cliente" ? NetworkJson.Copy(current) : new NetworkConfig();
             TableLayoutPanel panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 9, Padding = new Padding(16) };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170)); panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -72,7 +72,7 @@ namespace Bodoni
             port.Value = config.Port; key.Text = config.Key ?? ""; serverId.Text = config.ServerId ?? ""; last.Value = config.InitialLast;
             last.Enabled = isPrincipal && !config.Initialized && !File.Exists(NetworkConfig.LedgerPath) && !File.Exists(NetworkConfig.LedgerPath + ".inicializado");
             instructions.Text = isPrincipal
-                ? "Este equipo guardará las notas y asignará los números a todos. Debe permanecer encendido y con Bodoni abierto. Antes de la primera instalación ingresa el último número real utilizado. 004121 es solo la referencia de pruebas. Un registro existente conserva su contador."
+                ? "Este equipo guardará las notas y asignará los números a todos. Debe permanecer encendido y con el programa abierto. Antes de la primera instalación ingresa el último número real utilizado. " + Program.Company.FormatNumber(Program.Company.InitialLast) + " es la referencia configurada para " + Program.Company.DisplayName + ". Un registro existente conserva su contador."
                 : "Importa el archivo de conexión exportado en el principal. Si es necesario, cambia su nombre por su dirección IP. Este equipo no asignará números sin conexión al principal.";
         }
         void Import(object sender, EventArgs args)

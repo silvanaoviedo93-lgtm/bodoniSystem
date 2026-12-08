@@ -44,6 +44,10 @@ OK - Perfil y selección persisten al recuperarse
 OK - Configuración inicial conserva el formato Bodoni actual
 OK - Formato Hugo A5 conserva papel, líneas y serie confirmados
 OK - Formato Hugo A5 genera el consecutivo de siete dígitos y registra su impresora
+OK - Empresa Taitan inicia después de 325 y presenta 0000326
+OK - Taitan usa datos y serie separados de Bodoni
+OK - Empresa desconocida en TXT rechazada sin adivinar formato
+OK - empresa-activa.txt selecciona Taitan sin preguntas
 OK - Formatos de varias empresas persisten sin mezclarse con el perfil de impresora
 OK - Configuración anterior migra a Bodoni y agrega Hugo A5 sin perder compatibilidad
 OK - Identificador de formato inseguro rechazado

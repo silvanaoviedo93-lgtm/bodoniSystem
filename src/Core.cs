@@ -433,7 +433,7 @@ namespace Bodoni
             if (strict && String.IsNullOrWhiteSpace(draft.Customer)) throw new ArgumentException("Ingresa el nombre del cliente.");
             DateTime date;
             if (!DateTime.TryParseExact(draft.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) throw new ArgumentException("La fecha de emisión no es válida.");
-            if (profile.PrintSeries) Add(result, "001-001-000", "Serie", 156.5, 9.0, 42.2, 8.5, true, false, false, profile);
+            if (profile.PrintSeries) Add(result, Program.Company.Format.Series, "Serie", 156.5, 9.0, 42.2, 8.5, true, false, false, profile);
             bool practiceNumber = Program.PracticeMode && number != "PRUEBA";
             Add(result, practiceNumber ? "PRUEBA " + number : number, number == "PRUEBA" ? "Número de prueba" : "Número de nota", 156.5, 15.7, 42.2, practiceNumber ? 12 : 18, true, false, true, profile);
             Add(result, draft.Customer, "Cliente", 13.8, 37.2, 125, 8, false, false, false, profile);
@@ -612,7 +612,7 @@ namespace Bodoni
         public static void SaveIssued(string path, IssuedNote note, Profile profile, Image template)
         {
             if (note != null && note.Cancelled) throw new InvalidOperationException("La nota está anulada y solo puede consultarse en el historial.");
-            if (note == null || note.Fingerprint != NoteRules.Fingerprint(note.Note) || note.Number < 1 || note.Number > 999999 || note.Series != "001-001-000")
+            if (note == null || note.Fingerprint != NoteRules.Fingerprint(note.Note) || note.Number < 1 || note.Number > Program.Company.MaxNumber || note.Series != Program.Company.Format.Series)
                 throw new ArgumentException("No se encontró una nota emitida válida para generar el PDF.");
             Storage.WriteBytes(path, Create(Layout.Build(note.Note, profile, true, note.DisplayNumber), template));
         }

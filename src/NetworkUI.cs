@@ -114,7 +114,7 @@ namespace Bodoni
                 CentralStatus status = await Task.Factory.StartNew(delegate { return new NumberClient(config).Status(); });
                 if (IsDisposed || generation != connectionGeneration) return;
                 connected = true;
-                networkStatus.Text = (config.Role == "Principal" ? "PRINCIPAL" : config.Host) + " · Último " + status.LastNumber.ToString("D6") + " · Próximo " + (status.NumberBlockReason != null ? "bloqueado por rango" : status.NextNumber > 999999 ? "agotado" : status.NextNumber.ToString("D6"));
+                networkStatus.Text = (config.Role == "Principal" ? "PRINCIPAL" : config.Host) + " · Último " + Program.Company.FormatNumber(status.LastNumber) + " · Próximo " + (status.NumberBlockReason != null ? "bloqueado por rango" : status.NextNumber > Program.Company.MaxNumber ? "agotado" : Program.Company.FormatNumber(status.NextNumber));
                 networkStatus.ForeColor = Color.FromArgb(30, 105, 70);
                 AcceptAuthorizationStatus(status, true);
             }
@@ -128,7 +128,7 @@ namespace Bodoni
         void ConfigureNetwork(object sender, EventArgs args)
         {
             if (networkBusy) return;
-            if (Program.PracticeMode) { ShowInfo("Modo de práctica: principal local en este computador, último inicial 004121, puerto 47832. Los datos se guardan en datos_practica. Para configurar principal o secundario de producción, cierra esta ventana y abre Bodoni.Red.exe normalmente."); return; }
+            if (Program.PracticeMode) { ShowInfo("Modo de práctica de " + Program.Company.DisplayName + ": principal local en este computador, último inicial " + Program.Company.FormatNumber(Program.Company.InitialLast) + ", puerto " + Program.Company.PracticePort + ". Los datos se guardan en " + Program.Company.PracticeDataFolder + ". Para configurar producción, cierra esta ventana y abre el programa normalmente."); return; }
             using (NetworkSetupForm dialog = new NetworkSetupForm(networkConfig))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -161,7 +161,7 @@ namespace Bodoni
             {
                 CentralStatus status = await Task.Factory.StartNew(delegate { return new NumberClient(config).Status(); });
                 if (IsDisposed) return;
-                ShowInfo((Program.PracticeMode ? "PRÁCTICA · Datos separados de producción\n\n" : "") + "Principal: " + config.Host + "\nSerie: " + status.Series + "\nÚltima numeración utilizada: " + status.LastNumber.ToString("D6") + "\nSiguiente al emitir: " + (status.NumberBlockReason != null ? "bloqueado por rango" : status.NextNumber > 999999 ? "agotado" : status.NextNumber.ToString("D6")) + "\nNotas registradas: " + status.Count + (status.NextNumber == status.LastNumber ? "\nLa última nota está anulada; el siguiente documento reemplazará ese número." : "") + "\n\n" + status.AuthorizationNotice + "\n\nConsultar no consume ni reserva números.");
+                ShowInfo((Program.PracticeMode ? "PRÁCTICA · Datos separados de producción\n\n" : "") + "Empresa: " + Program.Company.DisplayName + "\nPrincipal: " + config.Host + "\nSerie: " + status.Series + "\nÚltima numeración utilizada: " + Program.Company.FormatNumber(status.LastNumber) + "\nSiguiente al emitir: " + (status.NumberBlockReason != null ? "bloqueado por rango" : status.NextNumber > Program.Company.MaxNumber ? "agotado" : Program.Company.FormatNumber(status.NextNumber)) + "\nNotas registradas: " + status.Count + (status.NextNumber == status.LastNumber ? "\nLa última nota está anulada; el siguiente documento reemplazará ese número." : "") + "\n\n" + status.AuthorizationNotice + "\n\nConsultar no consume ni reserva números.");
             }
             catch (Exception ex) { if (!IsDisposed) ShowInfo("No se pudo consultar la numeración actual.\n\n" + ex.Message); }
             finally { networkBusy = false; if (!IsDisposed) UpdateWorkControls(); }

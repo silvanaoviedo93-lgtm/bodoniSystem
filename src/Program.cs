@@ -10,12 +10,13 @@ namespace Bodoni
     static class Program
     {
         internal static bool PracticeMode;
+        internal static CompanyConfiguration Company = CompanyConfiguration.Bodoni();
         internal static void PreparePractice()
         {
             Directory.CreateDirectory(Storage.Root);
             if (File.Exists(NetworkConfig.ConfigPath)) return;
             if (File.Exists(NetworkConfig.LedgerPath) || File.Exists(NetworkConfig.LedgerPath + ".inicializado")) throw new InvalidDataException("Falta la conexión del entorno de práctica existente. Recupera sus archivos; no se reiniciará.");
-            NetworkJson.Save(NetworkConfig.ConfigPath, NetworkConfig.Principal(4121, 47832));
+            NetworkJson.Save(NetworkConfig.ConfigPath, NetworkConfig.Principal(Company.InitialLast, Company.PracticePort));
         }
         [STAThread]
         static int Main(string[] args)
@@ -30,9 +31,10 @@ namespace Bodoni
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length > 0 && args[0] == "--ui-check") return CheckVisibleUi();
             PracticeMode = args.Length > 0 && args[0] == "--practica";
-            if (PracticeMode) Storage.Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "datos_practica");
             try
             {
+                Company = CompanyConfiguration.Load(AppDomain.CurrentDomain.BaseDirectory);
+                Storage.Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, PracticeMode ? Company.PracticeDataFolder : Company.DataFolder);
                 Directory.CreateDirectory(Storage.Root);
                 if (!PracticeMode) Storage.ImportLegacyPrintingAndDraft();
                 using (FileStream lease = new FileStream(Path.Combine(Storage.Root, "cliente-abierto.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
@@ -44,7 +46,7 @@ namespace Bodoni
             }
             catch (Exception ex)
             {
-                MessageBox.Show("No se pudo iniciar el prototipo.\n\n" + ex.Message, "Bodoni", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("No se pudo iniciar el prototipo.\n\n" + ex.Message, Company.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
         }
@@ -223,6 +225,14 @@ namespace Bodoni
                 DocumentFormat hugoA5 = saved.DocumentFormats.Find(delegate(DocumentFormat format) { return format.Id == "hugo-alejandro-a5"; });
                 Check(hugoA5 != null && hugoA5.PageWidthMm == 210 && hugoA5.PageHeightMm == 148 && hugoA5.MaxLines == 10 && hugoA5.Series == "001-001-00", "Formato Hugo A5 conserva papel, líneas y serie confirmados");
                 Check(hugoA5.NumberDigits == 7 && hugoA5.FormatNumber(326) == "0000326" && hugoA5.DefaultPrinterName == "HP LaserJet Pro M402dn", "Formato Hugo A5 genera el consecutivo de siete dígitos y registra su impresora");
+                CompanyConfiguration taitan = CompanyConfiguration.FromCode("Taitan");
+                Check(taitan.DisplayName == "Taitan" && taitan.InitialLast == 325 && taitan.FormatNumber(taitan.InitialLast + 1) == "0000326", "Empresa Taitan inicia después de 325 y presenta 0000326");
+                Check(taitan.DataFolder != CompanyConfiguration.Bodoni().DataFolder && taitan.Format.Series == "001-001-00", "Taitan usa datos y serie separados de Bodoni");
+                RejectInvalidData(delegate { CompanyConfiguration.FromCode("empresa desconocida"); }, "Empresa desconocida en TXT rechazada sin adivinar formato");
+                string companyFolder = Path.Combine(temporary, "selector"); Directory.CreateDirectory(companyFolder);
+                File.WriteAllText(Path.Combine(companyFolder, "empresa-activa.txt"), "TAITAN\r\n", Encoding.UTF8);
+                Check(CompanyConfiguration.Load(companyFolder).Code == "TAITAN", "empresa-activa.txt selecciona Taitan sin preguntas");
+                File.Delete(Path.Combine(companyFolder, "empresa-activa.txt")); Directory.Delete(companyFolder);
                 saved.DocumentFormats.Add(new DocumentFormat { Id = "empresa-ejemplo", Name = "Nota de empresa de ejemplo", CompanyName = "Empresa de ejemplo", Series = "A-001", PageWidthMm = 210, PageHeightMm = 148, MaxLines = 12, TemplateFile = "empresa-ejemplo.png" });
                 saved.SelectedDocumentFormat = 2;
                 Storage.WriteJson(configPath, saved);
