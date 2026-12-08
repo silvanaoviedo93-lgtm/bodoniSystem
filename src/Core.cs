@@ -69,7 +69,9 @@ namespace Bodoni
         public decimal PageWidthMm { get; set; }
         public decimal PageHeightMm { get; set; }
         public int MaxLines { get; set; }
+        public int NumberDigits { get; set; }
         public string TemplateFile { get; set; }
+        public string DefaultPrinterName { get; set; }
 
         public DocumentFormat()
         {
@@ -80,7 +82,34 @@ namespace Bodoni
             PageWidthMm = 200;
             PageHeightMm = 145;
             MaxLines = 10;
+            NumberDigits = 6;
             TemplateFile = "";
+            DefaultPrinterName = "Epson L3250";
+        }
+
+        public static DocumentFormat HugoAlejandroA5()
+        {
+            return new DocumentFormat
+            {
+                Id = "hugo-alejandro-a5",
+                Name = "Nota de venta Hugo Alejandro A5",
+                CompanyName = "Hugo Alejandro Oviedo Alvarado",
+                Series = "001-001-00",
+                PageWidthMm = 210,
+                PageHeightMm = 148,
+                MaxLines = 10,
+                NumberDigits = 7,
+                TemplateFile = "hugo-alejandro-a5.png",
+                DefaultPrinterName = "HP LaserJet Pro M402dn"
+            };
+        }
+
+        public string FormatNumber(int number)
+        {
+            int limit = 1;
+            for (int i = 0; i < NumberDigits; i++) limit *= 10;
+            if (number < 1 || number >= limit) throw new ArgumentOutOfRangeException("number", "El consecutivo no cabe en el formato configurado.");
+            return number.ToString("D" + NumberDigits, CultureInfo.InvariantCulture);
         }
 
         public void Validate()
@@ -94,8 +123,10 @@ namespace Bodoni
             if (String.IsNullOrWhiteSpace(Series) || Series.Length > 30) throw new InvalidDataException("La serie del formato no es válida.");
             if (PageWidthMm < 50 || PageWidthMm > 500 || PageHeightMm < 50 || PageHeightMm > 500) throw new InvalidDataException("El tamaño de papel del formato no es válido.");
             if (MaxLines < 1 || MaxLines > 50) throw new InvalidDataException("La cantidad de filas del formato no es válida.");
+            if (NumberDigits < 4 || NumberDigits > 9) throw new InvalidDataException("La cantidad de dígitos del consecutivo no es válida.");
             if (!String.IsNullOrWhiteSpace(TemplateFile) && Path.GetFileName(TemplateFile) != TemplateFile)
                 throw new InvalidDataException("La plantilla debe indicar un nombre de archivo, no una ruta.");
+            if (String.IsNullOrWhiteSpace(DefaultPrinterName) || DefaultPrinterName.Length > 150) throw new InvalidDataException("El nombre de la impresora del formato no es válido.");
         }
 
         public override string ToString() { return Name; }
@@ -112,8 +143,8 @@ namespace Bodoni
         public Settings()
         {
             Profiles = new List<Profile> { new Profile() };
-            DocumentFormats = new List<DocumentFormat> { new DocumentFormat() };
-            DocumentFormatVersion = 1;
+            DocumentFormats = new List<DocumentFormat> { new DocumentFormat(), DocumentFormat.HugoAlejandroA5() };
+            DocumentFormatVersion = 2;
         }
         public void UpgradeTemplate()
         {
@@ -127,8 +158,15 @@ namespace Bodoni
         {
             if (DocumentFormats == null || DocumentFormats.Count == 0)
                 DocumentFormats = new List<DocumentFormat> { new DocumentFormat() };
+            if (DocumentFormatVersion < 2)
+            {
+                bool found = false;
+                foreach (DocumentFormat format in DocumentFormats)
+                    if (format != null && String.Equals(format.Id, "hugo-alejandro-a5", StringComparison.OrdinalIgnoreCase)) found = true;
+                if (!found) DocumentFormats.Add(DocumentFormat.HugoAlejandroA5());
+                DocumentFormatVersion = 2;
+            }
             if (SelectedDocumentFormat < 0 || SelectedDocumentFormat >= DocumentFormats.Count) SelectedDocumentFormat = 0;
-            DocumentFormatVersion = 1;
         }
         public void Validate()
         {
@@ -149,7 +187,6 @@ namespace Bodoni
             }
         }
     }
-
     public static class Storage
     {
         public static string Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "datos_bodoni");

@@ -42,10 +42,13 @@ OK - Borrador conserva cliente y detalle al guardarse y recuperarse
 OK - Reemplazo de borrador y caracteres españoles conservados
 OK - Perfil y selección persisten al recuperarse
 OK - Configuración inicial conserva el formato Bodoni actual
+OK - Formato Hugo A5 conserva papel, líneas y serie confirmados
+OK - Formato Hugo A5 genera el consecutivo de siete dígitos y registra su impresora
 OK - Formatos de varias empresas persisten sin mezclarse con el perfil de impresora
-OK - Configuración anterior migra al formato Bodoni sin perder compatibilidad
+OK - Configuración anterior migra a Bodoni y agrega Hugo A5 sin perder compatibilidad
 OK - Identificador de formato inseguro rechazado
 OK - Tamaño de papel inválido rechazado
+OK - Cantidad de dígitos inválida rechazada
 OK - Perfiles anteriores evitan duplicar serie y conservan la calibración
 OK - Una selección posterior de imprimir serie se respeta sin repetir la migración
 OK - PDF de muestra, borrador y vista de datos generados sin tocar datos_prototipo
